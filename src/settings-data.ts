@@ -1,3 +1,5 @@
+import { normalizeCollapsed, type CollapsedThreads } from "./collapse-state.ts";
+
 /** Card max height, in pixels; 0 means no limit. Values in between snap to this range. */
 export const CARD_MAX_HEIGHT_MIN = 160;
 export const CARD_MAX_HEIGHT_MAX = 800;
@@ -22,6 +24,8 @@ export interface InlineReviewSettings {
 	overrideToggleComment: boolean;
 	/** Cards and their margin are hidden in every note. Markers and the status bar count are unaffected. */
 	cardsHidden: boolean;
+	/** Threads shown as one line, per note path. Not a user-facing setting: written by the cards. */
+	collapsedThreads: CollapsedThreads;
 }
 
 export const DEFAULT_SETTINGS: InlineReviewSettings = {
@@ -34,6 +38,7 @@ export const DEFAULT_SETTINGS: InlineReviewSettings = {
 	autoInsertOnType: true,
 	overrideToggleComment: true,
 	cardsHidden: false,
+	collapsedThreads: {},
 };
 
 /** Margin cards are rendered only while the plugin is enabled and the cards are not hidden. */
@@ -56,6 +61,7 @@ export function normalizeSettings(raw: unknown): InlineReviewSettings {
 		autoInsertOnType: typeof data.autoInsertOnType === "boolean" ? data.autoInsertOnType : DEFAULT_SETTINGS.autoInsertOnType,
 		overrideToggleComment: typeof data.overrideToggleComment === "boolean" ? data.overrideToggleComment : DEFAULT_SETTINGS.overrideToggleComment,
 		cardsHidden: data.cardsHidden === true,
+		collapsedThreads: normalizeCollapsed(data.collapsedThreads),
 	};
 }
 

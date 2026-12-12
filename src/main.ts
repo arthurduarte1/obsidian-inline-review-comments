@@ -3,7 +3,7 @@ import { hasReviewComments } from "./parser";
 import { MentionClient } from "./mention-client.ts";
 import { inlineFormat } from "./mention-format.ts";
 import { mentionExtension } from "./mention-extension.ts";
-import { Editor, Plugin } from "obsidian";
+import { Editor, MarkdownView, Plugin } from "obsidian";
 import { createEditorExtension } from "./editor-extension";
 import { createHideMarkersExtension } from "./hide-markers";
 import { createHighlightCommentedTextExtension } from "./highlight-commented-text";
@@ -13,6 +13,7 @@ import { RenderedMarkerManager } from "./rendered-markers";
 import { DraftStore } from "./drafts";
 import { ThreadCountStatus } from "./thread-count-status";
 import { CardsToggleActions } from "./cards-toggle";
+import { CollapseState, threadKeys } from "./collapse-state";
 import { AuthorStore } from "./author";
 import { Gravatar } from "./gravatar";
 import { promptForAuthor, suggestAuthorName } from "./author-prompt";
@@ -47,6 +48,12 @@ export default class InlineReviewCommentPlugin extends Plugin {
 
 	mentions!: MentionClient;
 	readonly drafts = new DraftStore();
+	/** Which threads are shown as one line; saved in data.json, never in a note. */
+	readonly collapse = new CollapseState({
+		collapsed: () => this.settings.collapsedThreads,
+		save: () => this.saveSettings(),
+		redraw: () => this.redrawCards(),
+	});
 	/** Comment author for this vault on this device; never stored in data.json. */
 	author!: AuthorStore;
 	gravatar!: Gravatar;
@@ -106,6 +113,25 @@ export default class InlineReviewCommentPlugin extends Plugin {
 			name: "Toggle comment cards",
 			callback: () => void this.setCardsHidden(!this.settings.cardsHidden),
 		});
+
+		for (const [id, name, collapsed] of [
+			["collapse-all-cards", "Collapse all comment cards", true],
+			["expand-all-cards", "Expand all comment cards", false],
+		] as const) {
+			this.addCommand({
+				id,
+				name,
+				checkCallback: (checking) => {
+					const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+					if (!view?.file) return false;
+					if (!checking) this.setAllCollapsed(view.file.path, view.getViewData(), collapsed);
+					return true;
+				},
+			});
+		}
+		// A note's collapsed cards follow it when it is renamed and are forgotten when it is deleted.
+		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.collapse.rename(oldPath, file.path)));
+		this.registerEvent(this.app.vault.on("delete", (file) => this.collapse.remove(file.path)));
 
 		// Defer until layout is ready so core commands are registered.
 		this.app.workspace.onLayoutReady(() => this.applyToggleOverride());
@@ -199,6 +225,24 @@ export default class InlineReviewCommentPlugin extends Plugin {
 		this.settings.cardsHidden = hidden;
 		this.refreshAll();
 		await this.saveSettings();
+	}
+
+	/**
+	 * Collapses every card of a note, or expands them all. A new comment that is
+	 * still being typed stays open so its text box is never hidden.
+	 */
+	setAllCollapsed(path: string, text: string, collapsed: boolean): void {
+		if (!collapsed) {
+			this.collapse.clear(path);
+			return;
+		}
+		this.collapse.set(path, threadKeys(text, (thread) => this.drafts.initial(path, thread[0]) !== undefined), true);
+	}
+
+	/** Redraws the cards of every open note without touching anything else (a card collapsed or expanded). */
+	redrawCards(): void {
+		for (const renderer of this.editorRenderers) renderer.redraw();
+		this.readingManager?.refresh();
 	}
 
 	/** Forces every live renderer to redraw (e.g. after a settings change). */

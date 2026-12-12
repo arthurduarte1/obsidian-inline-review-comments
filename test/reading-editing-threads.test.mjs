@@ -43,7 +43,7 @@ function draw({ stateText, live, path = "Review.md", viewPath = path }) {
   doc.body.appendChild(block);
   let items = null;
   const app = { workspace: live === undefined ? { iterateAllLeaves() {} } : workspace(markdownView(wrapper, viewPath, live)) };
-  const manager = new ReadingViewManager({ app, settings: { enabled: true, cardWidth: 240 }, drafts: { observe() {} } });
+  const manager = new ReadingViewManager({ app, settings: { enabled: true, cardWidth: 240 }, drafts: { observe() {} }, collapse: { observe() {}, isCollapsed: () => false, set() {} } });
   manager.collectBlocks = () => [{ el: block, lineStart: 0, lineEnd: 0 }];
   const state = { wrapper, scroller: wrapper, sourcePath: path, text: stateText, tables: { update() {} },
    layer: { setWidth() {}, setMaxHeight() {}, setLeft() {}, render(value) { items = value; } } };
