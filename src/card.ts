@@ -2,6 +2,7 @@ import { App, Component, setIcon } from "obsidian";
 import { ParsedComment } from "./parser";
 import { buildComposer } from "./composer";
 import type { ComposerDraft, DraftStore } from "./drafts";
+import { commentKey } from "./marker-link";
 import type { Gravatar } from "./gravatar";
 import { collapsedSummary } from "./collapse-state";
 
@@ -62,6 +63,8 @@ export function buildCard(thread: ParsedComment[], cb: CardCallbacks, owner: Com
 	thread.forEach((comment, i) => {
 		const message = messages.createDiv({ cls: "irc-message" });
 		if (comment.id) message.dataset.ircCommentId = comment.id;
+		// Pairs the message with the marker of the same comment in the note.
+		message.dataset.ircCommentKey = commentKey(comment);
 		const draft = cb.drafts.initial(cb.sourcePath, comment);
 		const editDraft = draft ? undefined : cb.drafts.edit(cb.sourcePath, comment);
 		if (draft) drafts.push(draft);
