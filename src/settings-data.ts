@@ -17,6 +17,7 @@ export interface InlineReviewSettings {
 	/** Maximum card height in pixels; 0 means no limit. */
 	cardMaxHeight: number;
 	hideCommentMarkers: boolean;
+	highlightCommentedText: boolean;
 	autoInsertOnType: boolean;
 	overrideToggleComment: boolean;
 }
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: InlineReviewSettings = {
 	cardWidth: 240,
 	cardMaxHeight: 0,
 	hideCommentMarkers: true,
+	highlightCommentedText: false,
 	autoInsertOnType: true,
 	overrideToggleComment: true,
 };
@@ -42,6 +44,7 @@ export function normalizeSettings(raw: unknown): InlineReviewSettings {
 			? Math.min(360, Math.max(180, Math.round(data.cardWidth / 10) * 10)) : DEFAULT_SETTINGS.cardWidth,
 		cardMaxHeight: normalizeCardMaxHeight(data.cardMaxHeight),
 		hideCommentMarkers: typeof data.hideCommentMarkers === "boolean" ? data.hideCommentMarkers : DEFAULT_SETTINGS.hideCommentMarkers,
+		highlightCommentedText: typeof data.highlightCommentedText === "boolean" ? data.highlightCommentedText : DEFAULT_SETTINGS.highlightCommentedText,
 		autoInsertOnType: typeof data.autoInsertOnType === "boolean" ? data.autoInsertOnType : DEFAULT_SETTINGS.autoInsertOnType,
 		overrideToggleComment: typeof data.overrideToggleComment === "boolean" ? data.overrideToggleComment : DEFAULT_SETTINGS.overrideToggleComment,
 	};
