@@ -20,6 +20,8 @@ export interface InlineReviewSettings {
 	highlightCommentedText: boolean;
 	autoInsertOnType: boolean;
 	overrideToggleComment: boolean;
+	/** Cards and their margin are hidden in every note. Markers and the status bar count are unaffected. */
+	cardsHidden: boolean;
 }
 
 export const DEFAULT_SETTINGS: InlineReviewSettings = {
@@ -31,7 +33,13 @@ export const DEFAULT_SETTINGS: InlineReviewSettings = {
 	highlightCommentedText: false,
 	autoInsertOnType: true,
 	overrideToggleComment: true,
+	cardsHidden: false,
 };
+
+/** Margin cards are rendered only while the plugin is enabled and the cards are not hidden. */
+export function cardsVisible(settings: Pick<InlineReviewSettings, "enabled" | "cardsHidden">): boolean {
+	return settings.enabled && !settings.cardsHidden;
+}
 
 /** Only recognized, well-typed values may override defaults. */
 export function normalizeSettings(raw: unknown): InlineReviewSettings {
@@ -47,6 +55,7 @@ export function normalizeSettings(raw: unknown): InlineReviewSettings {
 		highlightCommentedText: typeof data.highlightCommentedText === "boolean" ? data.highlightCommentedText : DEFAULT_SETTINGS.highlightCommentedText,
 		autoInsertOnType: typeof data.autoInsertOnType === "boolean" ? data.autoInsertOnType : DEFAULT_SETTINGS.autoInsertOnType,
 		overrideToggleComment: typeof data.overrideToggleComment === "boolean" ? data.overrideToggleComment : DEFAULT_SETTINGS.overrideToggleComment,
+		cardsHidden: data.cardsHidden === true,
 	};
 }
 

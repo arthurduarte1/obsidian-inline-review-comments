@@ -12,12 +12,14 @@ import { ReadingViewManager } from "./reading-view";
 import { RenderedMarkerManager } from "./rendered-markers";
 import { DraftStore } from "./drafts";
 import { ThreadCountStatus } from "./thread-count-status";
+import { CardsToggleActions } from "./cards-toggle";
 import { AuthorStore } from "./author";
 import { Gravatar } from "./gravatar";
 import { promptForAuthor, suggestAuthorName } from "./author-prompt";
 import type { EditorView } from "@codemirror/view";
 import {
 	DEFAULT_SETTINGS,
+	cardsVisible,
 	legacyUsername,
 	normalizeSettings,
 	InlineReviewSettings,
@@ -58,12 +60,15 @@ export default class InlineReviewCommentPlugin extends Plugin {
 	private readingManager!: ReadingViewManager;
 	private explorerBadges?: ExplorerBadges;
 	private markerManager!: RenderedMarkerManager;
+	private cardsToggle?: CardsToggleActions;
 
 	async onload(): Promise<void> {
 		this.author = new AuthorStore(this.app, `${this.manifest.id}:author`, () => this.gravatar.refresh());
 		this.gravatar = new Gravatar(this.app, `${this.manifest.id}:gravatar-email`, () => this.author.get());
 		await this.loadSettings();
 		this.addChild(new ThreadCountStatus(this)).load();
+		this.cardsToggle = this.addChild(new CardsToggleActions(this));
+		this.cardsToggle.load();
 
 		this.mentions = this.addChild(new MentionClient(this, "inline-review-comment", inlineFormat, () => this.settings.enabled));
 		this.mentions.load();
@@ -92,6 +97,11 @@ export default class InlineReviewCommentPlugin extends Plugin {
 			id: "insert-comment",
 			name: "Insert comment at cursor",
 			editorCallback: (editor) => void this.insertComment(editor),
+		});
+		this.addCommand({
+			id: "toggle-cards",
+			name: "Toggle comment cards",
+			callback: () => void this.setCardsHidden(!this.settings.cardsHidden),
 		});
 
 		// Defer until layout is ready so core commands are registered.
@@ -134,7 +144,8 @@ export default class InlineReviewCommentPlugin extends Plugin {
 	 * Inserts an authored comment at the cursor. With a selection, the selected
 	 * prose is left untouched and a copy is embedded as a quoted excerpt:
 	 * `%% ::name:: {quote}<selection>{/quote}  %%` is inserted at the end of the
-	 * selection, then focus the new card's composer. When cards cannot be shown,
+	 * selection, then focus the new card's composer. If the cards are hidden, they
+	 * are shown again first so the new card can open. When cards cannot be shown,
 	 * keep the caret inside the empty body for editing directly in the note.
 	 * The author prefix is omitted for anonymous comments.
 	 */
@@ -142,6 +153,7 @@ export default class InlineReviewCommentPlugin extends Plugin {
 		const name = await this.resolveAuthor();
 		if (name === null) return;
 		if (this.settings.enabled) {
+			if (this.settings.cardsHidden) await this.setCardsHidden(false);
 			for (const renderer of this.editorRenderers) if (renderer.insertComment(editor, name)) return;
 		}
 		const left = name ? `%% ::${name}:: ` : `%% `;
@@ -174,6 +186,18 @@ export default class InlineReviewCommentPlugin extends Plugin {
 		document.body.classList.remove("irc-active");
 	}
 
+	/** True when margin cards are rendered: the plugin is enabled and the cards are not hidden. */
+	cardsVisible(): boolean {
+		return cardsVisible(this.settings);
+	}
+
+	/** Shows or hides the cards and their margin in every note, and remembers the choice. */
+	async setCardsHidden(hidden: boolean): Promise<void> {
+		this.settings.cardsHidden = hidden;
+		this.refreshAll();
+		await this.saveSettings();
+	}
+
 	/** Forces every live renderer to redraw (e.g. after a settings change). */
 	refreshAll(): void {
 		this.mentions?.settingsChanged();
@@ -182,6 +206,7 @@ export default class InlineReviewCommentPlugin extends Plugin {
 		for (const renderer of this.editorRenderers) renderer.redraw();
 		this.readingManager?.refresh();
 		this.markerManager?.refresh();
+		this.cardsToggle?.sync();
 		// Nudge each open editor so the marker-hiding extension rebuilds against
 		// the new settings (settings changes don't otherwise dispatch a tx).
 		this.app.workspace.iterateAllLeaves((leaf) => {

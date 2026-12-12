@@ -2,7 +2,7 @@ import { App, PluginSettingTab, type Events, type SettingDefinition, type Settin
 import { BRIDGE_CHANGED, BRIDGE_DISCOVER, LEGACY_BRIDGE_CHANGED, LEGACY_BRIDGE_DISCOVER, isAgentBridge } from "./agent-bridge.ts";
 import type InlineReviewCommentPlugin from "./main";
 import { CARD_MAX_HEIGHT_MAX, CARD_MAX_HEIGHT_STEP, normalizeCardMaxHeight } from "./settings-data";
-export { DEFAULT_SETTINGS, legacyUsername, normalizeSettings, type InlineReviewSettings } from "./settings-data";
+export { DEFAULT_SETTINGS, cardsVisible, legacyUsername, normalizeSettings, type InlineReviewSettings } from "./settings-data";
 
 const AUTHOR_CONTROL = "author";
 
