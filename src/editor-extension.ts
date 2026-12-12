@@ -55,6 +55,7 @@ export function createEditorExtension(plugin: InlineReviewCommentPlugin): Extens
 					this.view.contentDOM.classList.add("irc-note-content");
 				if (this.layer) return;
 				this.layer = new CardLayer(this.view.scrollDOM, plugin.settings.cardWidth);
+				this.layer.setRevealPrep((key) => plugin.prepareReveal(this.path(), this.view.state.doc.toString(), key));
 				plugin.drafts.observe(this.path(), this.view.state.doc.toString());
 			}
 

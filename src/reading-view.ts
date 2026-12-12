@@ -93,6 +93,7 @@ export class ReadingViewManager {
 
 		// Append to the scroller so cards scroll natively with the content.
 		const layer = new CardLayer(scroller, this.plugin.settings.cardWidth);
+		layer.setRevealPrep((key) => !!state && this.plugin.prepareReveal(state.sourcePath, liveNoteText(this.plugin.app?.workspace, state.wrapper, state.sourcePath) ?? state.text, key));
 		const onScroll = () => state && this.draw(state);
 		const resizeObserver = new ResizeObserver(() => state && this.schedule(state));
 		const tables = new TableResizeObserver(() => state && this.schedule(state));

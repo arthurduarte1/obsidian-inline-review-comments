@@ -288,6 +288,22 @@ test("composer limits its own height to 40% of the window and scrolls inside pas
 	f.owner.unload();
 });
 
+test("inside a card with a max height the field is held lower so the card keeps the send button", () => {
+	assert.equal(composerMaxHeight(1000, 400), 280); // 400 less the card's other parts
+	assert.equal(composerMaxHeight(1000, 800), 400); // the window's 40% still applies
+	assert.equal(composerMaxHeight(1000, 160), 48); // never under two lines
+	assert.equal(composerMaxHeight(1000, 0), 400); assert.equal(composerMaxHeight(1000, undefined), 400); assert.equal(composerMaxHeight(1000, NaN), 400);
+	const f = composerFixture();
+	f.doc.body.classList.add("irc-cards-limited"); f.doc.body.style.setProperty("--irc-card-max-height", "300px");
+	f.input.win.innerHeight = 1000;
+	f.input.scrollHeight = 5000; f.type("line\n".repeat(150));
+	assert.equal(f.input.style.height, "180px"); assert.equal(f.input.classList.contains(CAPPED_CLASS), true);
+	f.doc.body.style.setProperty("--irc-card-max-height", "");
+	f.type("line\n".repeat(151));
+	assert.equal(f.input.style.height, "400px", "without a limit on the cards the window's share applies");
+	f.owner.unload();
+});
+
 test("composer width notifications coalesce and teardown cancels their pending resize", () => {
 	const f = composerFixture();
 	const observer = ResizeObserver.instances.find((item) => item.observed.has(f.input));

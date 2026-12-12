@@ -11,6 +11,12 @@ export interface AnchorItem {
 	top: number;
 }
 
+/** Prepares the way to a comment's thread before its card is looked up; true when the cards were hidden and will be drawn again. */
+export type RevealPrep = (key: string) => boolean;
+
+/** How long a reveal waits for the cards to come back after being hidden. */
+const REVEAL_WAIT_MS = 3000;
+
 /** Vertical gap kept between stacked cards. */
 const STACK_GAP = 8;
 
@@ -29,6 +35,10 @@ export class CardLayer implements LinkedLayer {
 	private spacer: HTMLElement | null = null;
 	/** Card under the pointer, whose thread has its markers highlighted. */
 	private hovered: HTMLElement | null = null;
+	/** Asked first by reveal(): turns hidden cards back on and expands the thread. True when the cards will be drawn again. */
+	private revealPrep: RevealPrep | null = null;
+	/** A reveal waiting for the cards to be drawn again after they were hidden. */
+	private pendingReveal: { key: string; focus: boolean; until: number } | null = null;
 
 	constructor(private readonly parent: HTMLElement, widthPx: number) {
 		// The layer is an absolutely-positioned child of the scroll container so
@@ -108,6 +118,7 @@ export class CardLayer implements LinkedLayer {
 
 		this.layoutItems = items.map((item) => ({ key: itemKey(item.thread), top: item.top }));
 		this.layout();
+		this.finishPendingReveal();
 		if (focusKey && input && !input.isConnected) {
 			const replacement = Array.from(this.el.querySelectorAll<HTMLElement>("[data-irc-composer-key]")).find((el) => el.dataset.ircComposerKey === focusKey)?.querySelector("textarea");
 			queueMicrotask(() => {
@@ -179,19 +190,50 @@ export class CardLayer implements LinkedLayer {
 		for (const card of this.cards.values()) card.classList.toggle(CARD_ACTIVE_CLASS, card === target);
 	}
 
+	/** Installs what reveal() needs from the plugin before it looks for the card (see RevealPrep). */
+	setRevealPrep(prep: RevealPrep | null): void {
+		this.revealPrep = prep;
+	}
+
 	/**
-	 * Reveals the thread of the comment `key`: scrolls its card into view and
-	 * focuses the reply box so the user can type at once. This is the single
-	 * entry point used by marker clicks; code that must first expand or unhide
-	 * a card (collapsed cards, hidden cards) belongs here, before the card is
-	 * looked up. Returns false when no card holds the comment.
+	 * Reveals the thread of the comment `key`: shows the cards again when they
+	 * were hidden, expands the thread when it was collapsed, scrolls its card
+	 * into view and focuses the reply box so the user can type at once. This is
+	 * the single entry point used by marker clicks. With the cards hidden they
+	 * are drawn on the next frame, so the reveal then finishes in render().
+	 * Returns false when no card holds the comment.
 	 */
 	reveal(key: string, focus = true): boolean {
+		this.pendingReveal = null;
+		const redrawing = this.revealPrep?.(key) === true;
 		const card = this.cardFor(key);
-		if (!card) return false;
+		if (!card) {
+			if (!redrawing) return false;
+			this.pendingReveal = { key, focus, until: Date.now() + REVEAL_WAIT_MS };
+			return true;
+		}
+		this.open(card, focus);
+		return true;
+	}
+
+	/** Opens a card (a collapsed one is expanded at once), brings it into view and, with `focus`, focuses its reply box. */
+	private open(card: HTMLElement, focus: boolean): void {
+		if (card.classList.contains("irc-collapsed")) applyCollapsed(card, false);
 		card.scrollIntoView({ block: "nearest", inline: "nearest" });
 		if (focus) (card.querySelector<HTMLTextAreaElement>(".irc-reply textarea") ?? card.querySelector<HTMLTextAreaElement>(".irc-initial textarea"))?.focus({ preventScroll: true });
-		return true;
+	}
+
+	private finishPendingReveal(): void {
+		const pending = this.pendingReveal;
+		if (!pending) return;
+		if (Date.now() > pending.until) {
+			this.pendingReveal = null;
+			return;
+		}
+		const card = this.cardFor(pending.key);
+		if (!card) return;
+		this.pendingReveal = null;
+		this.open(card, pending.focus);
 	}
 
 	clear(): void {
@@ -208,6 +250,7 @@ export class CardLayer implements LinkedLayer {
 
 	destroy(): void {
 		unregisterLayer(this.parent, this);
+		this.pendingReveal = null;
 		this.clear();
 		this.el.remove();
 		if (this.ownsPositioning) this.parent.classList.remove("irc-positioned-container");

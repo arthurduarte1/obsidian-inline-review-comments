@@ -195,7 +195,9 @@ inside inline code and fenced code blocks.
 - **Marker and card link:** hover a card to highlight the markers of its thread
   in the note, and hover a marker to highlight its card. Click a marker to
   scroll its card into view and focus the reply box, in Source mode, Live
-  Preview, and Reading view. **Alt**/**Option**+click leaves the click to the
+  Preview, and Reading view. If the thread is collapsed it is expanded, and if
+  the cards are hidden they are shown again, before the card opens.
+  **Alt**/**Option**+click leaves the click to the
   editor, which moves the cursor there and reveals the raw comment in Live Preview.
 - **Reply:** type in the card's **Reply…** box and press **Cmd+Enter** /
   **Ctrl+Enter**, or click the send button. **Enter** and **Shift+Enter** add newlines.

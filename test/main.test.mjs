@@ -333,3 +333,38 @@ test("a note's collapsed cards follow its rename and go away with its deletion",
 	assert.deepEqual(plugin.settings.collapsedThreads, { "New.md": ["one"] });
 	assert.deepEqual(app.saved.at(-1).collapsedThreads, { "New.md": ["one"] });
 });
+
+test("a click on a marker expands its thread and shows hidden cards again, saving both", async () => {
+	const app = device(), plugin = await load(app);
+	let redraws = 0;
+	plugin.editorRenderers.add({ redraw: () => redraws++, destroy() {} });
+	plugin.collapse.set("Note.md", ["one", "two"], true);
+	assert.deepEqual(plugin.settings.collapsedThreads, { "Note.md": ["one", "two"] });
+
+	assert.equal(plugin.prepareReveal("Note.md", note, "two"), false, "cards already shown: nothing to wait for");
+	assert.deepEqual(plugin.settings.collapsedThreads, { "Note.md": ["one"] }, "only the clicked thread expands");
+	assert.deepEqual(app.saved.at(-1).collapsedThreads, { "Note.md": ["one"] });
+
+	await plugin.setCardsHidden(true);
+	assert.equal(plugin.prepareReveal("Note.md", note, "one"), true, "hidden cards come back and the caller waits");
+	await tick();
+	assert.equal(plugin.settings.cardsHidden, false);
+	assert.equal(app.saved.at(-1).cardsHidden, false, "the shown state is saved");
+	assert.deepEqual(plugin.settings.collapsedThreads, {});
+	assert.ok(redraws >= 2, "the renderers redraw");
+});
+
+test("a click on an unknown marker changes nothing but still shows hidden cards, and a disabled plugin stays as it is", async () => {
+	const app = device(), plugin = await load(app);
+	plugin.collapse.set("Note.md", ["one"], true);
+	await plugin.setCardsHidden(true);
+	assert.equal(plugin.prepareReveal("Note.md", note, "missing"), true);
+	await tick();
+	assert.equal(plugin.settings.cardsHidden, false);
+	assert.deepEqual(plugin.settings.collapsedThreads, { "Note.md": ["one"] });
+
+	await plugin.setCardsHidden(true);
+	plugin.settings.enabled = false;
+	assert.equal(plugin.prepareReveal("Note.md", note, "one"), false, "nothing to wait for when the cards cannot come back");
+	assert.equal(plugin.settings.cardsHidden, true);
+});

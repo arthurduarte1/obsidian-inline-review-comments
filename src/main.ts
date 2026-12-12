@@ -13,7 +13,7 @@ import { RenderedMarkerManager } from "./rendered-markers";
 import { DraftStore } from "./drafts";
 import { ThreadCountStatus } from "./thread-count-status";
 import { CardsToggleActions } from "./cards-toggle";
-import { CollapseState, threadKeys } from "./collapse-state";
+import { CollapseState, threadKeyOfComment, threadKeys } from "./collapse-state";
 import { AuthorStore } from "./author";
 import { Gravatar } from "./gravatar";
 import { promptForAuthor, suggestAuthorName } from "./author-prompt";
@@ -225,6 +225,20 @@ export default class InlineReviewCommentPlugin extends Plugin {
 		this.settings.cardsHidden = hidden;
 		this.refreshAll();
 		await this.saveSettings();
+	}
+
+	/**
+	 * Clears the way to a thread when its marker is clicked: a minimized thread is
+	 * expanded and, when the cards are hidden, they are shown again (as a new
+	 * comment does) and the choice saved. True when the cards were hidden, so
+	 * they are drawn again and the caller waits for them.
+	 */
+	prepareReveal(path: string, text: string, commentKey: string): boolean {
+		const thread = threadKeyOfComment(text, commentKey);
+		if (thread !== null) this.collapse.set(path, [thread], false);
+		if (!this.settings.enabled || !this.settings.cardsHidden) return false;
+		void this.setCardsHidden(false);
+		return true;
 	}
 
 	/**

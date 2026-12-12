@@ -13,10 +13,29 @@ const MAX_VIEWPORT_FRACTION = 0.4;
 const MIN_MAX_HEIGHT = 120;
 const FALLBACK_MAX_HEIGHT = 320;
 
-/** The tallest the text field may grow: 40% of the window's visible height, never under 120px. */
-export function composerMaxHeight(viewportHeight: number | undefined): number {
-	if (!viewportHeight || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return FALLBACK_MAX_HEIGHT;
-	return Math.max(MIN_MAX_HEIGHT, Math.round(viewportHeight * MAX_VIEWPORT_FRACTION));
+/** Room a card with a max height keeps for what is not the text field: padding, borders, the reply box's spacing and a bit of the messages. */
+const CARD_CHROME = 120;
+/** The text field never shrinks under this inside a card with a max height (about two lines). */
+const MIN_IN_CARD = 48;
+
+/**
+ * The tallest the text field may grow: 40% of the window's visible height, never under 120px.
+ * In a card with a max height (`cardMaxHeight`, in px) the field is held lower so the field and
+ * the send button stay inside the card: the card's height less its other parts, never under 48px.
+ */
+export function composerMaxHeight(viewportHeight: number | undefined, cardMaxHeight?: number): number {
+	const byWindow = !viewportHeight || !Number.isFinite(viewportHeight) || viewportHeight <= 0
+		? FALLBACK_MAX_HEIGHT
+		: Math.max(MIN_MAX_HEIGHT, Math.round(viewportHeight * MAX_VIEWPORT_FRACTION));
+	if (!cardMaxHeight || !Number.isFinite(cardMaxHeight) || cardMaxHeight <= 0) return byWindow;
+	return Math.min(byWindow, Math.max(MIN_IN_CARD, Math.round(cardMaxHeight - CARD_CHROME)));
+}
+
+/** The card max height (px) the margin layer holding `input` sets, or undefined when there is none. */
+function cardMaxHeightOf(input: HTMLElement): number | undefined {
+	const raw = input.closest?.<HTMLElement>(".irc-cards-limited")?.style.getPropertyValue("--irc-card-max-height");
+	const value = raw ? Number.parseFloat(raw) : NaN;
+	return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 /** Shared initial-comment/reply form. All resources belong to the card owner. */
@@ -45,7 +64,7 @@ export function buildComposer(parent: HTMLElement, app: App, owner: Component, d
 		const scrollTop = input.scrollTop;
 		input.setCssProps({ height: "auto" });
 		const wanted = input.scrollHeight + input.offsetHeight - input.clientHeight;
-		const limit = composerMaxHeight(input.win.innerHeight);
+		const limit = composerMaxHeight(input.win.innerHeight, cardMaxHeightOf(input));
 		// Past the limit the field stops growing and scrolls inside itself, so a
 		// huge paste cannot push the send button out of the card.
 		input.setCssProps({ height: `${Math.min(wanted, limit)}px` });

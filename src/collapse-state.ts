@@ -1,3 +1,4 @@
+import { commentKey } from "./marker-link.ts";
 import { groupComments, parseComments, type ParsedComment } from "./parser.ts";
 
 /** Collapsed threads per note path, each as a list of stable thread keys. Lives in data.json, never in the note. */
@@ -48,6 +49,12 @@ export function collapsedSummary(comment: ParsedComment, limit = SUMMARY_LIMIT):
 /** Keys of every thread in `text`, leaving out the ones `skip` rejects (e.g. a new comment still being typed). */
 export function threadKeys(text: string, skip?: (thread: ParsedComment[]) => boolean): string[] {
 	return groupComments(parseComments(text), text).filter((thread) => !skip?.(thread)).map(threadKey);
+}
+
+/** The thread key of the thread holding the comment `key` (its id, else `from:to`), or null when none does. */
+export function threadKeyOfComment(text: string, key: string): string | null {
+	const thread = groupComments(parseComments(text), text).find((t) => t.some((c) => commentKey(c) === key));
+	return thread ? threadKey(thread) : null;
 }
 
 interface Host {
